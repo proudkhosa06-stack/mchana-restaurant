@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mchana.grok.me/sitemap.xml
+Sitemap: https://mchanarestuarant.grok.me/sitemap.xml
