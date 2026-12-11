@@ -12,7 +12,7 @@ export const BUSINESS = {
   short: "Mchana",
   tagline: "We love good food",
   /** Placeholder until the owner's own domain is set. Also update src/lib/og/site.json. */
-  publicUrl: "https://mchana.grok.me",
+  publicUrl: "https://mchanarestuarant.grok.me",
   streetLine: "Lwandwe Street B1",
   area: "Malamulele SP (Malamulele-B)",
   town: "Malamulele",
