@@ -1,25 +1,28 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
+import { BUSINESS } from "@/lib/owner-content";
 import appCss from "../styles.css?url";
 
-const APP_NAME = "Mchana Restaurant";
+const TITLE = "Mchana Restaurant | Kotas, burgers and platters in Malamulele";
+const DESCRIPTION =
+  "Mchana Restaurant, Lwandwe Street B1, Malamulele, Limpopo. Kotas, burgers and platters for 10, with outdoor seating and take-away. Rated 4.7 on Google. Open Monday to Saturday, 08:00-19:00. Call 072 582 6310.";
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: APP_NAME },
+      { title: TITLE },
       {
         name: "description",
-        content:
-          "Mchana Restaurant, Lwandwe Street, Malamulele. Kota, chisa nyama and noodles. Sit in, take away, or send the order on WhatsApp. Open through load shedding, Monday to Saturday, 08:00–19:00.",
+        content: DESCRIPTION,
       },
       { name: "theme-color", content: "#1c1410" },
     ],
     links: [
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "icon", type: "image/png", href: "/favicon.png" },
+      { rel: "canonical", href: `${BUSINESS.publicUrl}/` },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/__grok/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/__grok/icon-180.png" },

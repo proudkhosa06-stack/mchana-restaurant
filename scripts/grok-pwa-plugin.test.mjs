@@ -7,6 +7,8 @@ import test from "node:test";
 import {
   appNameFromHost,
   createHeadInjector,
+  grokOgHeadTags,
+  renderBrandedWebManifest,
   grokXCreatorHeadTags,
   injectGrokPwaHead,
   isDocumentPath,
@@ -539,3 +541,35 @@ test("vite plugin bakes og identity as a virtual module", () => {
   assert.match(plugin, /snapshotOgIdentity/);
 });
 
+
+test("branded manifest uses the business name, not the Grok App default", () => {
+  const manifest = JSON.parse(
+    renderBrandedWebManifest("exclusivechillas.grok.me", {
+      title: "Exclusive Chillas",
+      shortName: "Chillas",
+      themeColor: "#14110e",
+    }),
+  );
+  assert.equal(manifest.name, "Exclusive Chillas");
+  assert.equal(manifest.short_name, "Chillas");
+  assert.equal(manifest.theme_color, "#14110e");
+  assert.doesNotMatch(JSON.stringify(manifest), /Grok App/);
+});
+
+test("og head tags carry og:url, og:type and og:site_name from site.json", () => {
+  const tags = grokOgHeadTags({
+    host: "",
+    site: {
+      title: "Exclusive Chillas",
+      url: "https://exclusive.example.co.za",
+      siteName: "Exclusive Chillas",
+      type: "website",
+      card: "custom",
+      image: "/og.jpg",
+    },
+  }).join("");
+  assert.match(tags, /property="og:url" content="https:\/\/exclusive\.example\.co\.za"/);
+  assert.match(tags, /property="og:type" content="website"/);
+  assert.match(tags, /property="og:site_name"/);
+  assert.match(tags, /property="og:image" content="https:\/\/exclusive\.example\.co\.za\/og\.jpg"/);
+});
