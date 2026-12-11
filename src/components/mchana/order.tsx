@@ -1,146 +1,93 @@
 import { useState } from "react";
 import { Minus, Plus } from "lucide-react";
-import { formatRand, type Dish } from "@/data/menu";
+import { formatRand, platters, type Dish } from "@/data/menu";
+import { BUSINESS, whatsappLink } from "@/lib/owner-content";
+import {
+  orderWhatsappHref,
+  serviceLabel,
+  type Service,
+  type Ticket,
+} from "@/components/mchana/ticket";
 
-export const PHONE_DISPLAY = "072 582 6310";
-export const PHONE_TEL = "+27725826310";
+const field = "mt-2 w-full rounded-2xl border border-line bg-cream px-4 py-3 font-normal";
 
-export type Service = "collection" | "sit-in" | "delivery";
-
-export type Ticket = {
-  id: string;
-  at: string;
-  name: string;
-  phone: string;
-  service: Service;
-  street: string;
-  when: string;
-  note: string;
-  lines: { id: string; name: string; qty: number; price: number }[];
-  total: number;
-};
-
-export const serviceLabel: Record<Service, string> = {
-  collection: "Collection · Lwandwe Street",
-  "sit-in": "Sit-in",
-  delivery: "Delivery · Malamulele",
-};
-
-export const tables = [
-  {
-    name: "Family braai",
-    feeds: "6–10 people",
-    from: "From R520",
-    detail: "Two chickens off the coals, pap, chakalaka, and kotas for whoever wants bread.",
-  },
-  {
-    name: "Stokvel table",
-    feeds: "15–25 people",
-    from: "From R1 400",
-    detail: "Mixed grill, pap, chakalaka and a pot of noodles. Ask the day before so the meat is in.",
-  },
-  {
-    name: "A full day",
-    feeds: "40 and up",
-    from: "Quoted",
-    detail: "Funerals, birthdays, church. Send the headcount. The kitchen says yes, or names another day.",
-  },
-];
-
-export const field = "mt-2 w-full rounded-2xl border border-line bg-cream px-4 py-3 font-normal";
-
-export function whatsappHref(ticket: Ticket) {
-  const body = [
-    "Mchana order",
-    ticket.id,
-    `Name: ${ticket.name}`,
-    `Phone: ${ticket.phone}`,
-    `How: ${serviceLabel[ticket.service]}`,
-    ticket.service === "delivery" ? `Street: ${ticket.street}` : "",
-    `When: ${ticket.when || "As soon as you can"}`,
-    "",
-    ...ticket.lines.map((line) => `${line.qty} × ${line.name} — ${formatRand(line.price * line.qty)}`),
-    "",
-    `Total: ${formatRand(ticket.total)}`,
-    ticket.note ? `Note: ${ticket.note}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  return `https://wa.me/27725826310?text=${encodeURIComponent(body)}`;
-}
-
-export function FunctionAsk() {
-  const [pack, setPack] = useState(tables[0].name);
+/** Platter enquiry. The send button is a normal link, so no pop-up is ever opened from code. */
+export function PlatterEnquiry() {
+  const [pack, setPack] = useState(platters[0].name);
+  const [values, setValues] = useState({ name: "", phone: "", when: "", note: "" });
   const [error, setError] = useState("");
+
+  const complete =
+    values.name.trim() !== "" &&
+    values.phone.replace(/\D/g, "").length >= 10 &&
+    values.when.trim() !== "";
+
+  const href = whatsappLink(
+    [
+      "Mchana platter enquiry",
+      `Platter: ${pack}`,
+      `Name: ${values.name.trim()}`,
+      `Phone: ${values.phone.trim()}`,
+      `Date needed: ${values.when.trim()}`,
+      values.note.trim() ? `Note: ${values.note.trim()}` : "",
+      "",
+      "Please confirm if you can take this.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  );
+
+  const set = (key: keyof typeof values) => (event: { target: { value: string } }) => {
+    setError("");
+    setValues((current) => ({ ...current, [key]: event.target.value }));
+  };
 
   return (
     <form
       className="mt-8 grid gap-4 border border-line bg-paper p-5 sm:grid-cols-2 sm:p-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        const name = String(form.get("name") ?? "").trim();
-        const phone = String(form.get("phone") ?? "").trim();
-        const when = String(form.get("when") ?? "").trim();
-        const heads = String(form.get("heads") ?? "").trim();
-        const note = String(form.get("note") ?? "").trim();
-        if (!name || phone.replace(/\D/g, "").length < 10 || !when || !heads) {
-          setError("Name, phone, date and a headcount — so the shop can answer properly.");
-          return;
-        }
-        setError("");
-        const body = [
-          "Mchana function",
-          `Table: ${pack}`,
-          `Name: ${name}`,
-          `Phone: ${phone}`,
-          `When: ${when}`,
-          `People: ${heads}`,
-          note ? `Note: ${note}` : "",
-          "",
-          "Please confirm if you can take this.",
-        ]
-          .filter(Boolean)
-          .join("\n");
-        const link = document.createElement("a");
-        link.href = `https://wa.me/27725826310?text=${encodeURIComponent(body)}`;
-        link.target = "_blank";
-        link.rel = "noreferrer";
-        link.click();
-      }}
+      onSubmit={(event) => event.preventDefault()}
     >
       <div className="sm:col-span-2">
-        <h3 className="display text-3xl">Ask on WhatsApp</h3>
-        <p className="mt-2 text-sm text-clay">The message goes to the shop. They quote before they buy meat.</p>
+        <h3 className="display text-3xl">Ask about a platter</h3>
+        <p className="mt-2 text-sm text-clay">
+          Opens WhatsApp with your message ready to send. Nothing is booked until the shop replies.
+        </p>
       </div>
       <fieldset className="sm:col-span-2">
-        <legend className="text-sm font-medium">Which table</legend>
+        <legend className="text-sm font-medium">Which platter</legend>
         <div className="mt-3 flex flex-wrap gap-2">
-          {tables.map((table) => (
+          {platters.map((platter) => (
             <label
-              key={table.name}
+              key={platter.id}
               className={`cursor-pointer rounded-full px-4 py-2 text-sm ${
-                pack === table.name ? "bg-ink text-cream" : "border border-line"
+                pack === platter.name ? "bg-ink text-cream" : "border border-line"
               }`}
             >
               <input
                 type="radio"
                 name="pack"
-                value={table.name}
-                checked={pack === table.name}
-                onChange={() => setPack(table.name)}
+                value={platter.name}
+                checked={pack === platter.name}
+                onChange={() => setPack(platter.name)}
                 className="sr-only"
                 suppressHydrationWarning
               />
-              {table.name}
+              {platter.name}
             </label>
           ))}
         </div>
       </fieldset>
       <label className="text-sm font-medium">
         Name
-        <input name="name" required autoComplete="name" suppressHydrationWarning className={field} />
+        <input
+          name="name"
+          required
+          autoComplete="name"
+          value={values.name}
+          onChange={set("name")}
+          suppressHydrationWarning
+          className={field}
+        />
       </label>
       <label className="text-sm font-medium">
         Phone
@@ -150,24 +97,32 @@ export function FunctionAsk() {
           required
           autoComplete="tel"
           placeholder="072 000 0000"
+          value={values.phone}
+          onChange={set("phone")}
           suppressHydrationWarning
           className={field}
         />
       </label>
-      <label className="text-sm font-medium">
-        Date
-        <input name="when" required placeholder="Saturday 20 December" suppressHydrationWarning className={field} />
-      </label>
-      <label className="text-sm font-medium">
-        People
-        <input name="heads" required inputMode="numeric" placeholder="20" suppressHydrationWarning className={field} />
+      <label className="text-sm font-medium sm:col-span-2">
+        Date needed
+        <input
+          name="when"
+          required
+          placeholder="Saturday 20 December"
+          value={values.when}
+          onChange={set("when")}
+          suppressHydrationWarning
+          className={field}
+        />
       </label>
       <label className="text-sm font-medium sm:col-span-2">
-        Note
+        Note (optional)
         <textarea
           name="note"
           rows={2}
-          placeholder="No pork, extra pap, where in Malamulele"
+          placeholder="Collection time, allergies, anything else"
+          value={values.note}
+          onChange={set("note")}
           suppressHydrationWarning
           className={field}
         />
@@ -178,9 +133,31 @@ export function FunctionAsk() {
         </p>
       )}
       <div className="sm:col-span-2">
-        <button type="submit" className="rounded-full bg-ink px-5 py-3 text-sm font-medium text-cream">
-          Send the request
-        </button>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-disabled={!complete}
+          onClick={(event) => {
+            if (!complete) {
+              event.preventDefault();
+              setError(
+                "Add your name, a phone number and the date, so the shop can answer properly.",
+              );
+            }
+          }}
+          className={`inline-block rounded-full bg-ink px-5 py-3 text-sm font-medium text-cream ${
+            complete ? "" : "opacity-60"
+          }`}
+        >
+          Send on WhatsApp
+        </a>
+        <a
+          href={`tel:${BUSINESS.platterPhoneTel}`}
+          className="ml-3 inline-block rounded-full border border-ink px-5 py-3 text-sm font-medium"
+        >
+          Or call {BUSINESS.platterPhoneDisplay}
+        </a>
       </div>
     </form>
   );
@@ -203,7 +180,7 @@ export function OrderForm({
   if (orderLines.length === 0) {
     return (
       <p className="text-clay">
-        Nothing on the order yet. Add a kota, a quarter or a plate of noodles, then come back here.
+        Nothing on the order yet. Add a kota or a burger, then come back here.
       </p>
     );
   }
@@ -216,13 +193,8 @@ export function OrderForm({
         const form = new FormData(event.currentTarget);
         const name = String(form.get("name") ?? "").trim();
         const phone = String(form.get("phone") ?? "").trim();
-        const street = String(form.get("street") ?? "").trim();
         if (!name || phone.replace(/\D/g, "").length < 10) {
           setError("Name and a real phone number, so the shop can call you back.");
-          return;
-        }
-        if (service === "delivery" && street.length < 3) {
-          setError("For delivery, write the street.");
           return;
         }
         setError("");
@@ -268,7 +240,6 @@ export function OrderForm({
             [
               ["collection", "Collection at Lwandwe Street"],
               ["sit-in", "Sit in"],
-              ["delivery", "Delivery in Malamulele"],
             ] as const
           ).map(([value, label]) => (
             <label
@@ -292,7 +263,13 @@ export function OrderForm({
       </fieldset>
       <label className="block text-sm font-medium">
         Name
-        <input name="name" required autoComplete="name" suppressHydrationWarning className={field} />
+        <input
+          name="name"
+          required
+          autoComplete="name"
+          suppressHydrationWarning
+          className={field}
+        />
       </label>
       <label className="block text-sm font-medium">
         Phone
@@ -306,22 +283,21 @@ export function OrderForm({
           className={field}
         />
       </label>
-      {service === "delivery" && (
-        <label className="block text-sm font-medium">
-          Street in Malamulele
-          <input name="street" required autoComplete="street-address" suppressHydrationWarning className={field} />
-        </label>
-      )}
       <label className="block text-sm font-medium">
         When
-        <input name="when" placeholder="Now, or a time" suppressHydrationWarning className={field} />
+        <input
+          name="when"
+          placeholder="Now, or a time"
+          suppressHydrationWarning
+          className={field}
+        />
       </label>
       <label className="block text-sm font-medium">
         Note
         <textarea
           name="note"
           rows={3}
-          placeholder="Extra atchar, no onion, flavour of the cold drink"
+          placeholder="No onion, extra sauce, anything else"
           suppressHydrationWarning
           className={field}
         />
@@ -335,8 +311,8 @@ export function OrderForm({
         Prepare WhatsApp order
       </button>
       <p className="text-sm leading-relaxed text-clay">
-        Nothing is paid here. You send the list to the shop on WhatsApp, they confirm, and you pay when the
-        food is ready.
+        Nothing is paid here. You send the list to the shop on WhatsApp, they confirm, and you pay
+        at the shop.
       </p>
     </form>
   );
@@ -368,12 +344,6 @@ export function Receipt({ ticket, onAnother }: { ticket: Ticket; onAnother: () =
           <dt>How</dt>
           <dd className="text-right text-ink">{serviceLabel[ticket.service]}</dd>
         </div>
-        {ticket.street && (
-          <div className="flex justify-between gap-4">
-            <dt>Street</dt>
-            <dd className="text-right text-ink">{ticket.street}</dd>
-          </div>
-        )}
         <div className="flex justify-between gap-4">
           <dt>Phone</dt>
           <dd className="text-right text-ink">{ticket.phone}</dd>
@@ -386,15 +356,18 @@ export function Receipt({ ticket, onAnother }: { ticket: Ticket; onAnother: () =
         )}
       </dl>
       <a
-        href={whatsappHref(ticket)}
+        href={orderWhatsappHref(ticket)}
         target="_blank"
-        rel="noreferrer"
+        rel="noopener noreferrer"
         className="mt-8 block rounded-full bg-ink px-5 py-3 text-center font-medium text-cream"
       >
         Send to the shop on WhatsApp
       </a>
-      <a href={`tel:${PHONE_TEL}`} className="mt-3 block rounded-full border border-ink px-5 py-3 text-center font-medium">
-        Or call {PHONE_DISPLAY}
+      <a
+        href={`tel:${BUSINESS.phoneTel}`}
+        className="mt-3 block rounded-full border border-ink px-5 py-3 text-center font-medium"
+      >
+        Or call {BUSINESS.phoneDisplay}
       </a>
       <button type="button" onClick={onAnother} className="mt-4 w-full py-2 text-sm text-clay">
         Start another order

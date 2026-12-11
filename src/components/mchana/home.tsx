@@ -1,74 +1,46 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { Minus, Phone, Plus, X } from "lucide-react";
-import { categories, dishes, featured, formatRand, type Category, type Dish } from "@/data/menu";
-import { shopStatus, type ShopStatus } from "@/lib/shop-status";
-import { FunctionAsk } from "@/components/mchana/order";
+import { categories, dishes, formatRand, platters, type Category, type Dish } from "@/data/menu";
+import { hoursStatus, type HoursStatus } from "@/lib/hours";
+import {
+  BUSINESS,
+  FACILITIES,
+  HOURS,
+  HOURS_NOTE,
+  MAPS_EMBED_URL,
+  MAPS_URL,
+  REVIEWS_URL,
+  WRITE_REVIEW_URL,
+  ownerReviews,
+  whatsappLink,
+} from "@/lib/owner-content";
+import { OrderForm, PlatterEnquiry, Receipt } from "@/components/mchana/order";
+import type { Service, Ticket } from "@/components/mchana/ticket";
 
-const PHONE_DISPLAY = "072 582 6310";
-const PHONE_TEL = "+27725826310";
-const MAP_URL =
-  "https://www.google.com/maps/search/?api=1&query=Mchana+Restaurant+Lwandwe+Street+Malamulele";
+const FALLBACK_STATUS: HoursStatus = { open: false, label: "Mon–Sat · 08:00–19:00" };
 
-type Service = "collection" | "sit-in" | "delivery";
-
-type Ticket = {
-  id: string;
-  at: string;
-  name: string;
-  phone: string;
-  service: Service;
-  street: string;
-  when: string;
-  note: string;
-  lines: { id: string; name: string; qty: number; price: number }[];
-  total: number;
-};
-
-const serviceLabel: Record<Service, string> = {
-  collection: "Collection · Lwandwe Street",
-  "sit-in": "Sit-in",
-  delivery: "Delivery · Malamulele",
-};
-
-const shots: Record<string, { src: string; alt: string }> = {
-  "kota-classic": {
-    src: "/food/kota.jpg",
-    alt: "A kota loaf filled with chips, russian sausage, cheese, egg and atchar",
+const food = [
+  {
+    src: "/images/kota-takeaway.webp",
+    alt: "A kota loaf filled with chips, Vienna sausages, egg and cheese in a bag on a wooden board, next to an energy drink and a Mchana coaster",
+    caption: "Kota to go",
   },
-  quarter: {
-    src: "/food/braai.jpg",
-    alt: "Flame-grilled chicken and boerewors over coals, with pap and chakalaka",
+  {
+    src: "/images/food-wings-chips.webp",
+    alt: "A tray of glazed chicken wings with chips, iced drinks and burgers on a wooden table",
+    caption: "Wings and chips",
   },
-  "noodles-chicken": {
-    src: "/food/noodles.jpg",
-    alt: "Steaming egg noodles with chicken and vegetables in an enamel bowl",
+  {
+    src: "/images/food-sandwiches-fries.webp",
+    alt: "Toasted sandwiches and copper baskets of chips on white plates, with two glasses of orange juice",
+    caption: "Toasted sandwiches",
   },
-  stew: {
-    src: "/food/pap.jpg",
-    alt: "Pap, beef stew, leafy greens and boerewors on an enamel plate",
+  {
+    src: "/images/food-wrap-skewer-fries.webp",
+    alt: "A wrap and a sausage skewer on a pale green plate beside a copper basket of chips",
+    caption: "Wrap and skewer",
   },
-};
-
-function whatsappHref(ticket: Ticket) {
-  const body = [
-    "Mchana order",
-    ticket.id,
-    `Name: ${ticket.name}`,
-    `Phone: ${ticket.phone}`,
-    `How: ${serviceLabel[ticket.service]}`,
-    ticket.service === "delivery" ? `Street: ${ticket.street}` : "",
-    `When: ${ticket.when || "As soon as you can"}`,
-    "",
-    ...ticket.lines.map((line) => `${line.qty} × ${line.name} — ${formatRand(line.price * line.qty)}`),
-    "",
-    `Total: ${formatRand(ticket.total)}`,
-    ticket.note ? `Note: ${ticket.note}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  return `https://wa.me/27725826310?text=${encodeURIComponent(body)}`;
-}
+];
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -79,8 +51,16 @@ function loadJson<T>(key: string, fallback: T): T {
   }
 }
 
+function Stars() {
+  return (
+    <span aria-hidden className="text-flame">
+      ★
+    </span>
+  );
+}
+
 export function Home() {
-  const [status, setStatus] = useState<ShopStatus>({ open: false, label: "Mon–Sat · 08:00–19:00" });
+  const [status, setStatus] = useState<HoursStatus>(FALLBACK_STATUS);
   const [filter, setFilter] = useState<Category | "All">("All");
   const [lines, setLines] = useState<Record<string, number>>({});
   const [ready, setReady] = useState(false);
@@ -90,17 +70,20 @@ export function Home() {
   const titleId = useId();
 
   useEffect(() => {
-    setLines(loadJson("mchana.cart.v1", {}));
-    setHistory(loadJson<Ticket[]>("mchana.orders.v1", []));
+    setLines(loadJson("mchana.cart.v2", {}));
+    setHistory(loadJson<Ticket[]>("mchana.orders.v2", []));
     setReady(true);
-    setStatus(shopStatus());
-    const timer = window.setInterval(() => setStatus(shopStatus()), 30_000);
+    setStatus(hoursStatus(HOURS) ?? FALLBACK_STATUS);
+    const timer = window.setInterval(
+      () => setStatus(hoursStatus(HOURS) ?? FALLBACK_STATUS),
+      30_000,
+    );
     return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
     if (!ready) return;
-    localStorage.setItem("mchana.cart.v1", JSON.stringify(lines));
+    localStorage.setItem("mchana.cart.v2", JSON.stringify(lines));
   }, [lines, ready]);
 
   useEffect(() => {
@@ -143,11 +126,9 @@ export function Home() {
     const name = String(form.get("name") ?? "").trim();
     const phone = String(form.get("phone") ?? "").trim();
     const service = String(form.get("service") ?? "collection") as Service;
-    const street = String(form.get("street") ?? "").trim();
     const when = String(form.get("when") ?? "").trim();
     const note = String(form.get("note") ?? "").trim();
     if (!name || phone.replace(/\D/g, "").length < 10) return;
-    if (service === "delivery" && street.length < 3) return;
     if (orderLines.length === 0) return;
 
     const next: Ticket = {
@@ -156,7 +137,6 @@ export function Home() {
       name,
       phone,
       service,
-      street,
       when,
       note,
       lines: orderLines.map(({ dish, qty }) => ({
@@ -170,29 +150,38 @@ export function Home() {
 
     const nextHistory = [next, ...history].slice(0, 8);
     setHistory(nextHistory);
-    localStorage.setItem("mchana.orders.v1", JSON.stringify(nextHistory));
+    localStorage.setItem("mchana.orders.v2", JSON.stringify(nextHistory));
     setTicket(next);
     setLines({});
   }
 
   return (
-    <div className="min-h-screen bg-cream text-ink">
+    <div className="min-h-screen bg-cream pb-16 text-ink sm:pb-0">
       <header className="sticky top-0 z-30 border-b border-line bg-cream/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-3 sm:px-8">
-          <a href="#top" className="display text-2xl">
-            Mchana
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2 sm:gap-4 sm:px-8">
+          <a
+            href="#top"
+            className="flex items-center gap-2"
+            aria-label="Mchana Restaurant, back to top"
+          >
+            <img src="/images/logo.webp" alt="" width={311} height={316} className="h-9 w-auto" />
+            <span className="display text-xl sm:text-2xl">Mchana</span>
           </a>
-          <nav className="ml-auto flex items-center gap-4 text-sm font-medium sm:gap-6">
+          <nav className="ml-auto flex items-center gap-3 text-sm font-medium sm:gap-6">
             <a href="#menu" className="hover:text-ember">
               Menu
             </a>
-            <a href="#story" className="hover:text-ember">
-              Story
+            <a href="#platters" className="hidden hover:text-ember sm:inline">
+              Platters
             </a>
             <a href="#visit" className="hover:text-ember">
               Visit
             </a>
-            <button type="button" onClick={() => setOpen(true)} className="rounded-full bg-ink px-4 py-2 text-cream">
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="rounded-full bg-ink px-4 py-2 text-cream"
+            >
               Order{count > 0 ? ` · ${count}` : ""}
             </button>
           </nav>
@@ -203,33 +192,62 @@ export function Home() {
         <section className="mx-auto grid max-w-6xl lg:grid-cols-12">
           <div className="order-2 flex flex-col justify-center px-5 py-12 sm:px-8 lg:order-1 lg:col-span-6 lg:py-16 lg:pr-8">
             <p className="eyebrow text-clay">Lwandwe Street · Malamulele</p>
-            <h1 className="display mt-4 text-5xl sm:text-6xl">Bread, coals, and noodles.</h1>
+            <h1 className="display mt-4 text-5xl sm:text-6xl">Kotas, burgers and platters.</h1>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-clay">
-              Avuxeni. Kota, chisa nyama and noodles from the home shop on Lwandwe Street.
-              Sit down, take the bag, or send the order through. The kitchen stays open when the power goes.
+              {BUSINESS.tagline}. Order at the counter, sit outside under the shade sails, or take
+              it with you.
+            </p>
+            <p className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+              <Stars />
+              <span className="font-medium tabular-nums">{BUSINESS.rating} on Google</span>
+              <a
+                href={REVIEWS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-clay underline"
+              >
+                {BUSINESS.ratingCount} reviews
+              </a>
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <a href="#menu" className="rounded-full bg-ink px-5 py-3 text-sm font-medium text-cream">
+              <a
+                href="#menu"
+                className="rounded-full bg-ink px-5 py-3 text-sm font-medium text-cream"
+              >
                 See the menu
               </a>
               <a
-                href={`tel:${PHONE_TEL}`}
+                href={whatsappLink("Hi Mchana, I have a question.")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-full bg-flame px-5 py-3 text-sm font-medium text-paper"
+              >
+                WhatsApp us
+              </a>
+              <a
+                href={`tel:${BUSINESS.phoneTel}`}
                 className="inline-flex items-center gap-2 rounded-full border border-ink px-5 py-3 text-sm font-medium"
               >
                 <Phone className="size-4" aria-hidden />
-                {PHONE_DISPLAY}
+                {BUSINESS.phoneDisplay}
               </a>
             </div>
             <p className="mt-8 flex flex-wrap items-center gap-2 text-sm" role="status">
-              <span className={`size-2 rounded-full ${status.open ? "bg-flame" : "bg-clay"}`} aria-hidden />
+              <span
+                className={`size-2 rounded-full ${status.open ? "bg-flame" : "bg-clay"}`}
+                aria-hidden
+              />
               {status.label}
-              <span className="text-clay">· open through load shedding · Sunday rests</span>
+              <span className="text-clay">· Sunday closed</span>
             </p>
           </div>
           <div className="order-1 lg:order-2 lg:col-span-6">
             <img
-              src="/food/table.jpg"
-              alt="Kota on brown paper beside a charcoal braai of chicken and boerewors"
+              src="/images/hero-burger-ribs.webp"
+              alt="Two burgers with bacon, cheese and sauce next to a rack of glazed ribs on a white plate"
+              width={1100}
+              height={825}
+              fetchPriority="high"
               className="h-72 w-full object-cover sm:h-96 lg:h-full lg:min-h-[36rem]"
             />
           </div>
@@ -238,11 +256,18 @@ export function Home() {
         <section className="border-y border-line">
           <div className="mx-auto grid max-w-6xl sm:grid-cols-3">
             {[
-              ["01", "Sit in", "A few tables. Order at the counter, stay as long as the plate lasts."],
-              ["02", "Take away", "Kota in the hand, chicken in the bag. Call ahead if the table is big."],
-              ["03", "Send it", "Delivery around Malamulele. A second counter if Lwandwe is the long way."],
+              [
+                "01",
+                "Sit in",
+                "Outdoor seating under shade sails, with benches, tables and lounge chairs.",
+              ],
+              ["02", "Take away", "Kotas and burgers to go. Call ahead for a bigger order."],
+              ["03", "Platters", "Platters for 10, by booking. Ask on WhatsApp or call."],
             ].map(([index, title, copy]) => (
-              <article key={title} className="border-line px-5 py-8 sm:px-8 sm:[&:not(:first-child)]:border-l">
+              <article
+                key={title}
+                className="border-line px-5 py-8 sm:px-8 sm:[&:not(:first-child)]:border-l"
+              >
                 <p className="eyebrow text-ember">{index}</p>
                 <h2 className="display mt-3 text-3xl">{title}</h2>
                 <p className="mt-3 text-sm leading-relaxed text-clay">{copy}</p>
@@ -255,29 +280,19 @@ export function Home() {
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="eyebrow text-clay">The counter</p>
-              <h2 className="display mt-3 text-4xl sm:text-5xl">House menu</h2>
+              <h2 className="display mt-3 text-4xl sm:text-5xl">Menu</h2>
             </div>
             <p className="max-w-sm text-sm leading-relaxed text-clay">
-              Prices in rand, as the kitchen plates them. Large orders and functions — call first so the
-              coals are ready.
+              Prices in rand, copied from the printed menu boards at the shop. Please confirm at the
+              counter.
             </p>
           </div>
 
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {featured.map((dish) => (
-              <figure key={dish.id} className="overflow-hidden border border-line bg-paper">
-                {shots[dish.id] && (
-                  <img src={shots[dish.id].src} alt={shots[dish.id].alt} className="aspect-[4/3] w-full object-cover" />
-                )}
-                <figcaption className="flex items-baseline justify-between gap-3 px-4 py-3">
-                  <span className="font-medium">{dish.name}</span>
-                  <span className="tabular-nums text-sm">{formatRand(dish.price)}</span>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-
-          <div className="mt-10 flex min-w-0 gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Menu categories">
+          <div
+            className="mt-8 flex min-w-0 gap-2 overflow-x-auto pb-1"
+            role="tablist"
+            aria-label="Menu categories"
+          >
             {(["All", ...categories] as const).map((category) => {
               const active = filter === category;
               return (
@@ -308,153 +323,349 @@ export function Home() {
               />
             ))}
           </ul>
+
+          <div className="mt-12 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {food.map((shot) => (
+              <figure key={shot.src} className="overflow-hidden border border-line bg-paper">
+                <img
+                  src={shot.src}
+                  alt={shot.alt}
+                  loading="lazy"
+                  className="aspect-[4/5] w-full object-cover"
+                />
+                <figcaption className="px-3 py-2 text-sm text-clay">{shot.caption}</figcaption>
+              </figure>
+            ))}
+          </div>
         </section>
 
-        <section id="story" className="border-t border-line bg-paper">
-          <div className="mx-auto grid max-w-6xl lg:grid-cols-2">
-            <img
-              src="/food/room.jpg"
-              alt="The sit-down room: wooden tables, a service counter and warm pendant lights"
-              className="h-80 w-full object-cover lg:h-full lg:min-h-[32rem]"
-            />
-            <div className="flex flex-col justify-center px-5 py-12 sm:px-10">
-              <p className="eyebrow text-clay">The shop</p>
-              <h2 className="display mt-3 text-4xl sm:text-5xl">A home shop, not a chain.</h2>
-              <div className="mt-6 space-y-4 text-base leading-relaxed text-soot">
-                <p>
-                  Mchana runs from Lwandwe Street, B1, Malamulele. The kitchen is built for the way the
-                  town already eats: a kota assembled to order, meat that met the coals, and noodles that
-                  leave while they are hot.
+        <section id="platters" className="border-t border-line bg-paper">
+          <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
+            <div className="grid gap-10 lg:grid-cols-12">
+              <div className="lg:col-span-7">
+                <p className="eyebrow text-clay">For a crowd</p>
+                <h2 className="display mt-3 text-4xl sm:text-5xl">Platters for 10.</h2>
+                <p className="mt-4 max-w-xl leading-relaxed text-clay">
+                  Platters for all occasions, by booking. Prices are from Mchana's platter poster.
+                  Nothing is booked until the shop replies.
                 </p>
-                <p>
-                  Most of the room is young Malamulele — sit-in when there is a chair, take-away when there
-                  isn’t. If you are across town, the shop delivers. There is a second counter in Malamulele;
-                  call and they will tell you which one is closer.
-                </p>
-                <p>
-                  Doors open at 08:00, Monday to Saturday, and stay open through load shedding until 19:00.
-                  Sunday the shop rests.
+                <ul className="mt-8 divide-y divide-line border-y border-line">
+                  {platters.map((platter) => (
+                    <li key={platter.id} className="flex items-start gap-4 py-5">
+                      <div className="min-w-0 flex-1">
+                        <p className="eyebrow text-ember">{platter.serves}</p>
+                        <h3 className="display mt-1 text-2xl">{platter.name}</h3>
+                        <p className="mt-2 text-sm leading-relaxed text-clay">{platter.detail}</p>
+                      </div>
+                      <p className="shrink-0 text-lg tabular-nums">{formatRand(platter.price)}</p>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-4 text-sm text-clay">
+                  Platter bookings: call {BUSINESS.platterPhoneDisplay} or {BUSINESS.phoneDisplay}.
                 </p>
               </div>
+              <div className="grid grid-cols-2 gap-3 lg:col-span-5 lg:grid-cols-1">
+                <img
+                  src="/images/platter-meat.webp"
+                  alt="A round black platter of sausages, ribs and chicken pieces with a Mchana-labelled sauce pot in the middle, on a wooden table"
+                  loading="lazy"
+                  className="aspect-square w-full border border-line object-cover"
+                />
+                <img
+                  src="/images/platter-menu-poster.webp"
+                  alt="Mchana platter menu poster: Meat Platter for 10 R750, Itsy Bitsy for 10 R650 and Wraps Platter for 10 R520"
+                  loading="lazy"
+                  className="w-full border border-line object-cover"
+                />
+              </div>
             </div>
+            <PlatterEnquiry />
           </div>
         </section>
 
-        <section id="functions" className="border-t border-line">
-          <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
-            <div className="max-w-xl">
-              <p className="eyebrow text-clay">For a crowd</p>
-              <h2 className="display mt-3 text-4xl sm:text-5xl">Tell the kitchen the headcount.</h2>
-              <p className="mt-4 leading-relaxed text-clay">
-                Stokvels, birthdays, funerals. Guide prices only. Nothing is booked until the shop replies.
+        <section id="place" className="border-t border-line">
+          <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 sm:px-8 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <p className="eyebrow text-clay">The place</p>
+              <h2 className="display mt-3 text-4xl sm:text-5xl">Outside, under the sails.</h2>
+              <p className="mt-5 leading-relaxed text-soot">
+                Mchana is on Lwandwe Street in Malamulele. Order at the counter, then sit outside
+                under the shade sails. Drinks, soft-serve ice cream and slush are served from the
+                same counter.
               </p>
+              <ul className="mt-6 space-y-2 text-sm text-clay">
+                {FACILITIES.map((item) => (
+                  <li key={item} className="flex gap-2">
+                    <span aria-hidden className="text-flame">
+                      ✓
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <img
+                src="/images/slush.webp"
+                alt="A red Mchana slush in a clear cup with a dome lid"
+                loading="lazy"
+                className="mt-8 size-32 border border-line object-cover sm:size-40"
+              />
             </div>
-            <div className="mt-10 grid gap-4 lg:grid-cols-3">
-              {[
-                ["Family braai", "6–10 people", "From R520", "Two chickens, pap, chakalaka, and kotas."],
-                ["Stokvel table", "15–25 people", "From R1 400", "Mixed grill, pap, chakalaka and noodles."],
-                ["A full day", "40 and up", "Quoted", "Send the headcount. The kitchen says yes, or names another day."],
-              ].map(([name, feeds, from, detail]) => (
-                <article key={name} className="flex flex-col border border-line bg-paper p-6">
-                  <p className="eyebrow text-ember">{feeds}</p>
-                  <h3 className="display mt-3 text-3xl">{name}</h3>
-                  <p className="mt-3 flex-1 text-sm leading-relaxed text-clay">{detail}</p>
-                  <p className="mt-6 text-sm font-medium tabular-nums">{from}</p>
-                </article>
-              ))}
+            <div className="grid grid-cols-2 gap-3 lg:col-span-7">
+              <img
+                src="/images/seating-shade-sails.webp"
+                alt="Outdoor seating area under green shade sails, with wooden benches and tables, woven chairs and patterned poufs"
+                loading="lazy"
+                className="col-span-2 aspect-[16/10] w-full border border-line object-cover"
+              />
+              <img
+                src="/images/counter-drinks-icecream.webp"
+                alt="The Mchana counter with a drinks fridge, a soft-serve ice-cream machine and a slush machine"
+                loading="lazy"
+                className="aspect-[4/3] w-full border border-line object-cover"
+              />
+              <img
+                src="/images/seating-evening-lights.webp"
+                alt="The outdoor seating in the evening under string lights, with benches, poufs and stepping stones on artificial grass"
+                loading="lazy"
+                className="aspect-[4/3] w-full border border-line object-cover"
+              />
             </div>
-            <FunctionAsk />
           </div>
         </section>
 
-        <section id="visit" className="mx-auto grid max-w-6xl gap-12 px-5 py-16 sm:px-8 lg:grid-cols-2">
-          <div>
-            <p className="eyebrow text-clay">Find the fire</p>
-            <h2 className="display mt-3 text-4xl sm:text-5xl">Lwandwe Street.</h2>
-            <address className="mt-6 text-lg not-italic leading-relaxed">
-              Mchana Restaurant
-              <br />
-              Lwandwe Street, B1
-              <br />
-              Malamulele, Limpopo
-              <br />
-              0982
-            </address>
+        <section id="reviews" className="border-t border-line bg-paper">
+          <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
+            <p className="eyebrow text-clay">What guests say</p>
+            <p className="mt-4 flex flex-wrap items-baseline gap-3">
+              <span className="display text-6xl tabular-nums">{BUSINESS.rating}</span>
+              <Stars />
+              <span className="text-clay">from {BUSINESS.ratingCount} Google reviews</span>
+            </p>
+            {ownerReviews.length > 0 && (
+              <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+                {ownerReviews.map((review) => (
+                  <li key={review.name} className="border border-line bg-cream p-5">
+                    <p className="leading-relaxed">“{review.quote}”</p>
+                    <p className="mt-3 text-sm text-clay">{review.name}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="mt-6 flex flex-wrap gap-3">
               <a
-                href={`tel:${PHONE_TEL}`}
+                href={REVIEWS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-full bg-ink px-5 py-3 text-sm font-medium text-cream"
+              >
+                Read the Google reviews
+              </a>
+              <a
+                href={WRITE_REVIEW_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-full border border-ink px-5 py-3 text-sm font-medium"
+              >
+                Leave a review
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="visit"
+          className="mx-auto grid max-w-6xl gap-10 px-5 py-16 sm:px-8 lg:grid-cols-2"
+        >
+          <div>
+            <p className="eyebrow text-clay">Find us</p>
+            <h2 className="display mt-3 text-4xl sm:text-5xl">Lwandwe Street.</h2>
+            <address className="mt-6 text-lg not-italic leading-relaxed">
+              {BUSINESS.name}
+              <br />
+              {BUSINESS.streetLine}
+              <br />
+              {BUSINESS.area}
+              <br />
+              {BUSINESS.region} {BUSINESS.postalCode}
+            </address>
+            <p className="mt-2 text-sm text-clay">Plus code {BUSINESS.plusCode}</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a
+                href={`tel:${BUSINESS.phoneTel}`}
                 className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-medium text-cream"
               >
                 <Phone className="size-4" aria-hidden />
-                {PHONE_DISPLAY}
+                {BUSINESS.phoneDisplay}
               </a>
               <a
-                href={MAP_URL}
+                href={whatsappLink("Hi Mchana, I have a question.")}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
+                className="rounded-full bg-flame px-5 py-3 text-sm font-medium text-paper"
+              >
+                WhatsApp
+              </a>
+              <a
+                href={MAPS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="rounded-full border border-ink px-5 py-3 text-sm font-medium"
               >
                 Open in Maps
               </a>
             </div>
-            <p className="mt-6 max-w-md text-sm leading-relaxed text-clay">
-              Birthdays, stokvels, church functions — say the headcount when you call. The kitchen will tell
-              you if it can take the day.
-            </p>
+            <div className="mt-8 border border-line bg-paper">
+              <table className="w-full text-left text-sm">
+                <caption className="border-b border-line px-5 py-4 text-left">
+                  <span className="display block text-2xl">Hours</span>
+                  <span className="mt-1 block text-clay">Africa/Johannesburg · {status.label}</span>
+                </caption>
+                <tbody>
+                  {[
+                    ["Monday – Saturday", "08:00 – 19:00"],
+                    ["Sunday", "Closed"],
+                  ].map(([day, hours]) => (
+                    <tr key={day} className="border-b border-line last:border-0">
+                      <th scope="row" className="px-5 py-4 font-medium">
+                        {day}
+                      </th>
+                      <td className="px-5 py-4 text-right tabular-nums text-clay">{hours}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="border-t border-line px-5 py-3 text-xs text-clay">{HOURS_NOTE}</p>
+            </div>
           </div>
-          <div className="border border-line bg-paper">
-            <table className="w-full text-left text-sm">
-              <caption className="border-b border-line px-5 py-4 text-left">
-                <span className="display block text-2xl">Hours</span>
-                <span className="mt-1 block text-clay">Africa/Johannesburg · {status.label}</span>
-              </caption>
-              <tbody>
-                {[
-                  ["Monday – Saturday", "08:00 – 19:00"],
-                  ["Load shedding", "The kitchen stays open"],
-                  ["Sunday", "Closed"],
-                ].map(([day, hours]) => (
-                  <tr key={day} className="border-b border-line last:border-0">
-                    <th scope="row" className="px-5 py-4 font-medium">
-                      {day}
-                    </th>
-                    <td className="px-5 py-4 text-right tabular-nums text-clay">{hours}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="min-h-80 overflow-hidden border border-line bg-paper">
+            <iframe
+              title="Map showing Mchana Restaurant, Lwandwe Street, Malamulele"
+              src={MAPS_EMBED_URL}
+              className="h-full min-h-80 w-full border-0"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          </div>
+        </section>
+
+        <section className="border-t border-line">
+          <div className="mx-auto max-w-6xl">
+            <img
+              src="/images/exterior-takeaway-sign.webp"
+              alt="The street front on Lwandwe Street: a grey wall with the red Mchana's Take Away sign, a palm tree and a shade tent behind it"
+              loading="lazy"
+              className="h-64 w-full object-cover sm:h-96"
+            />
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-line px-5 py-8 sm:px-8">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="display text-2xl">Mchana</p>
-          <p className="text-sm text-clay">Lwandwe Street, Malamulele · {PHONE_DISPLAY}</p>
+      <footer className="bg-ink px-5 py-10 text-cream sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-4">
+            <img
+              src="/images/logo.webp"
+              alt=""
+              width={311}
+              height={316}
+              className="h-14 w-auto invert"
+            />
+            <div>
+              <p className="display text-2xl">{BUSINESS.name}</p>
+              <p className="mt-1 text-sm text-cream/80">
+                {BUSINESS.streetLine}, {BUSINESS.town}, {BUSINESS.region} {BUSINESS.postalCode}
+              </p>
+              <p className="mt-1 text-sm text-cream/80">Mon–Sat 08:00–19:00 · Sunday closed</p>
+            </div>
+          </div>
+          <ul className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
+            <li>
+              <a href={`tel:${BUSINESS.phoneTel}`} className="underline-offset-4 hover:underline">
+                Call {BUSINESS.phoneDisplay}
+              </a>
+            </li>
+            <li>
+              <a
+                href={whatsappLink()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline-offset-4 hover:underline"
+              >
+                WhatsApp
+              </a>
+            </li>
+            <li>
+              <a
+                href={MAPS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline-offset-4 hover:underline"
+              >
+                Directions
+              </a>
+            </li>
+            <li>
+              <a
+                href={BUSINESS.tiktok}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline-offset-4 hover:underline"
+              >
+                TikTok {BUSINESS.tiktokHandle}
+              </a>
+            </li>
+          </ul>
         </div>
       </footer>
 
+      {/* Sticky Call / WhatsApp bar, phones only. */}
+      <div className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 gap-2 border-t border-line bg-cream/95 p-2 backdrop-blur-md sm:hidden">
+        <a
+          href={`tel:${BUSINESS.phoneTel}`}
+          className="flex items-center justify-center gap-2 rounded-full bg-ink px-4 py-3 text-sm font-medium text-cream"
+        >
+          <Phone className="size-4" aria-hidden />
+          Call
+        </a>
+        <a
+          href={whatsappLink("Hi Mchana, I have a question.")}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-center rounded-full bg-flame px-4 py-3 text-sm font-medium text-paper"
+        >
+          WhatsApp
+        </a>
+      </div>
+
       {count > 0 && !open && (
-        <div className="fixed inset-x-3 bottom-3 z-40 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96">
+        <div className="fixed inset-x-3 bottom-[4.25rem] z-40 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-96">
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="flex w-full items-center justify-between gap-4 rounded-card bg-ink px-5 py-4 text-left text-cream"
+            className="flex w-full items-center justify-between gap-4 rounded-card bg-ink px-5 py-3 text-left text-cream shadow-lg"
           >
             <span>
               <span className="block text-sm text-cream/80">
-                {count} {count === 1 ? "plate" : "plates"} on the order
+                {count} {count === 1 ? "item" : "items"} on the order
               </span>
               <span className="display mt-1 block text-3xl tabular-nums">{formatRand(total)}</span>
             </span>
-            <span className="rounded-full bg-cream px-4 py-2 text-sm font-medium text-ink">Review</span>
+            <span className="rounded-full bg-cream px-4 py-2 text-sm font-medium text-ink">
+              Review
+            </span>
           </button>
         </div>
       )}
 
       {open && (
         <div className="fixed inset-0 z-50">
-          <button type="button" className="absolute inset-0 bg-ink/50" aria-label="Close order" onClick={() => setOpen(false)} />
+          <button
+            type="button"
+            className="absolute inset-0 bg-ink/50"
+            aria-label="Close order"
+            onClick={() => setOpen(false)}
+          />
           <aside
             role="dialog"
             aria-modal="true"
@@ -463,7 +674,7 @@ export function Home() {
           >
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <h2 id={titleId} className="display text-3xl">
-                {ticket ? "Sent to you" : "Your order"}
+                {ticket ? "Ready to send" : "Your order"}
               </h2>
               <button
                 type="button"
@@ -489,8 +700,6 @@ export function Home() {
                         <span className="font-medium text-ink">{past.id}</span>
                         {" · "}
                         {formatRand(past.total)}
-                        {" · "}
-                        {serviceLabel[past.service]}
                       </li>
                     ))}
                   </ul>
@@ -524,10 +733,15 @@ function DishRow({
           <span className="hidden tabular-nums sm:inline">{formatRand(dish.price)}</span>
         </div>
         <p className="mt-1 text-sm text-clay">{dish.detail}</p>
-        <p className="mt-1 tabular-nums text-sm sm:hidden">{formatRand(dish.price)}</p>
+        <p className="mt-1 text-sm tabular-nums sm:hidden">{formatRand(dish.price)}</p>
       </div>
       {qty === 0 ? (
-        <button type="button" onClick={onAdd} className="shrink-0 rounded-full border border-ink px-4 py-2 text-sm font-medium">
+        <button
+          type="button"
+          onClick={onAdd}
+          aria-label={`Add ${dish.name}`}
+          className="shrink-0 rounded-full border border-ink px-4 py-2 text-sm font-medium"
+        >
           Add
         </button>
       ) : (
@@ -552,211 +766,5 @@ function DishRow({
         </div>
       )}
     </li>
-  );
-}
-
-function OrderForm({
-  orderLines,
-  total,
-  onQty,
-  onPlace,
-}: {
-  orderLines: { dish: Dish; qty: number }[];
-  total: number;
-  onQty: (id: string, next: number) => void;
-  onPlace: (form: FormData) => void;
-}) {
-  const [service, setService] = useState<Service>("collection");
-  const [error, setError] = useState("");
-
-  if (orderLines.length === 0) {
-    return (
-      <p className="text-clay">
-        Nothing on the order yet. Add a kota, a quarter or a plate of noodles, then come back here.
-      </p>
-    );
-  }
-
-  return (
-    <form
-      className="space-y-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        const name = String(form.get("name") ?? "").trim();
-        const phone = String(form.get("phone") ?? "").trim();
-        const street = String(form.get("street") ?? "").trim();
-        if (!name || phone.replace(/\D/g, "").length < 10) {
-          setError("Name and a real phone number, so the shop can call you back.");
-          return;
-        }
-        if (service === "delivery" && street.length < 3) {
-          setError("For delivery, write the street.");
-          return;
-        }
-        setError("");
-        onPlace(form);
-      }}
-    >
-      <ul className="space-y-3">
-        {orderLines.map(({ dish, qty }) => (
-          <li key={dish.id} className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">{dish.name}</p>
-              <p className="text-sm tabular-nums text-clay">
-                {qty} × {formatRand(dish.price)}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onQty(dish.id, qty - 1)}
-              className="grid size-11 place-items-center rounded-full border border-line"
-              aria-label={`Remove one ${dish.name}`}
-            >
-              <Minus className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onQty(dish.id, qty + 1)}
-              className="grid size-11 place-items-center rounded-full border border-line"
-              aria-label={`Add another ${dish.name}`}
-            >
-              <Plus className="size-4" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p className="flex items-baseline justify-between border-t border-line pt-4">
-        <span className="text-sm text-clay">To pay at the shop</span>
-        <span className="display text-3xl tabular-nums">{formatRand(total)}</span>
-      </p>
-      <fieldset>
-        <legend className="text-sm font-medium">How do you want it?</legend>
-        <div className="mt-3 grid gap-2">
-          {(
-            [
-              ["collection", "Collection at Lwandwe Street"],
-              ["sit-in", "Sit in"],
-              ["delivery", "Delivery in Malamulele"],
-            ] as const
-          ).map(([value, label]) => (
-            <label
-              key={value}
-              className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 ${
-                service === value ? "border-ink bg-cream" : "border-line"
-              }`}
-            >
-              <input type="radio" name="service" value={value} checked={service === value} onChange={() => setService(value)} />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <label className="block text-sm font-medium">
-        Name
-        <input name="name" required autoComplete="name" className="mt-2 w-full rounded-2xl border border-line bg-cream px-4 py-3 font-normal" />
-      </label>
-      <label className="block text-sm font-medium">
-        Phone
-        <input
-          name="phone"
-          type="tel"
-          required
-          autoComplete="tel"
-          placeholder="072 000 0000"
-          className="mt-2 w-full rounded-2xl border border-line bg-cream px-4 py-3 font-normal"
-        />
-      </label>
-      {service === "delivery" && (
-        <label className="block text-sm font-medium">
-          Street in Malamulele
-          <input name="street" required autoComplete="street-address" className="mt-2 w-full rounded-2xl border border-line bg-cream px-4 py-3 font-normal" />
-        </label>
-      )}
-      <label className="block text-sm font-medium">
-        When
-        <input name="when" placeholder="Now, or a time" className="mt-2 w-full rounded-2xl border border-line bg-cream px-4 py-3 font-normal" />
-      </label>
-      <label className="block text-sm font-medium">
-        Note
-        <textarea
-          name="note"
-          rows={3}
-          placeholder="Extra atchar, no onion, flavour of the cold drink"
-          className="mt-2 w-full rounded-2xl border border-line bg-cream px-4 py-3 font-normal"
-        />
-      </label>
-      {error && (
-        <p className="text-sm text-ember" role="alert">
-          {error}
-        </p>
-      )}
-      <button type="submit" className="w-full rounded-full bg-ink px-5 py-3 font-medium text-cream">
-        Prepare WhatsApp order
-      </button>
-      <p className="text-sm leading-relaxed text-clay">
-        Nothing is paid here. You send the list to the shop on WhatsApp, they confirm, and you pay when the
-        food is ready.
-      </p>
-    </form>
-  );
-}
-
-function Receipt({ ticket, onAnother }: { ticket: Ticket; onAnother: () => void }) {
-  return (
-    <div>
-      <p className="eyebrow text-ember">{ticket.id}</p>
-      <p className="mt-3 text-lg leading-relaxed">{ticket.name}, this list is ready to send. The shop confirms before they cook.</p>
-      <ul className="mt-6 space-y-2 border-t border-line pt-4 text-sm">
-        {ticket.lines.map((line) => (
-          <li key={line.id} className="flex justify-between gap-3">
-            <span>
-              {line.qty} × {line.name}
-            </span>
-            <span className="tabular-nums">{formatRand(line.price * line.qty)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-4 flex justify-between border-t border-line pt-4">
-        <span>Total</span>
-        <span className="display text-3xl tabular-nums">{formatRand(ticket.total)}</span>
-      </p>
-      <dl className="mt-6 space-y-2 text-sm text-clay">
-        <div className="flex justify-between gap-4">
-          <dt>How</dt>
-          <dd className="text-right text-ink">{serviceLabel[ticket.service]}</dd>
-        </div>
-        {ticket.street && (
-          <div className="flex justify-between gap-4">
-            <dt>Street</dt>
-            <dd className="text-right text-ink">{ticket.street}</dd>
-          </div>
-        )}
-        <div className="flex justify-between gap-4">
-          <dt>Phone</dt>
-          <dd className="text-right text-ink">{ticket.phone}</dd>
-        </div>
-        {ticket.note && (
-          <div className="flex justify-between gap-4">
-            <dt>Note</dt>
-            <dd className="text-right text-ink">{ticket.note}</dd>
-          </div>
-        )}
-      </dl>
-      <a
-        href={whatsappHref(ticket)}
-        target="_blank"
-        rel="noreferrer"
-        className="mt-8 block rounded-full bg-ink px-5 py-3 text-center font-medium text-cream"
-      >
-        Send to the shop on WhatsApp
-      </a>
-      <a href={`tel:${PHONE_TEL}`} className="mt-3 block rounded-full border border-ink px-5 py-3 text-center font-medium">
-        Or call {PHONE_DISPLAY}
-      </a>
-      <button type="button" onClick={onAnother} className="mt-4 w-full py-2 text-sm text-clay">
-        Start another order
-      </button>
-    </div>
   );
 }

@@ -22,8 +22,12 @@ import {
   isDocumentPath,
   isInstallQuery,
   renderInstallPageHtml,
-  renderWebManifest,
+  renderBrandedWebManifest,
 } from "../../scripts/grok-pwa-shared.mjs";
+
+// Mchana is its own brand: never show the platform "Created with Grok / Remix"
+// bar. An explicit VITE_GROK_EXTENSIONS=1 in the host environment still wins.
+process.env.VITE_GROK_EXTENSIONS ??= "0";
 
 interface GrokPwaEvent {
   url: URL;
@@ -71,7 +75,7 @@ export default async function grokPwaMiddleware(
   const urlWithQuery = path + event.url.search;
 
   if (path === "/__grok/manifest.webmanifest" || path === "/__grok/manifest.json") {
-    return new Response(renderWebManifest(requestHost(event)), {
+    return new Response(renderBrandedWebManifest(requestHost(event), grokOgIdentity.site), {
       headers: {
         "content-type": "application/manifest+json; charset=utf-8",
         "cache-control": "no-cache",

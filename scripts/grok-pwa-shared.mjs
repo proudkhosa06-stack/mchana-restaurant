@@ -182,6 +182,24 @@ export function renderWebManifest(hostHeader) {
   );
 }
 
+/**
+ * Manifest named after the business instead of the host slug / "Grok App".
+ * `site` is src/lib/og/site.json (`title`, `shortName`, `themeColor`).
+ */
+export function renderBrandedWebManifest(hostHeader, site = {}) {
+  const manifest = JSON.parse(renderWebManifest(hostHeader));
+  const name = String(site.title ?? "").trim() || manifest.name;
+  const shortName = String(site.shortName ?? "").trim() || name;
+  const color = String(site.themeColor ?? "").trim();
+  manifest.name = name;
+  manifest.short_name = shortName;
+  if (/^#[0-9a-fA-F]{6}$/.test(color)) {
+    manifest.background_color = color;
+    manifest.theme_color = color;
+  }
+  return JSON.stringify(manifest, null, 2);
+}
+
 export function grokPwaHeadTags(appName = DEFAULT_APP_NAME) {
   return [
     // Standalone display comes from the manifest ("display": "standalone");
@@ -347,7 +365,14 @@ export function grokOgHeadTags({
   cwd = process.cwd(),
 } = {}) {
   const title = resolveOgTitle(site, appName, host, documentTitle);
-  const publicHost = resolvePublicHost(host);
+  const siteUrl = String(site.url ?? "").trim();
+  let siteHost = "";
+  try {
+    siteHost = siteUrl ? publicAppHost(new URL(siteUrl).host) : "";
+  } catch {
+    siteHost = "";
+  }
+  const publicHost = resolvePublicHost(host) || siteHost;
   const tags = [
     `<meta name="twitter:card" content="summary_large_image">`,
     `<meta property="og:title" content="${escapeHtml(title)}">`,
@@ -358,6 +383,15 @@ export function grokOgHeadTags({
   }
   if (String(site.type ?? "").toLowerCase() === "x:game") {
     tags.push(`<meta property="og:type" content="x:game">`);
+  } else if (String(site.type ?? "").toLowerCase() === "website") {
+    tags.push(`<meta property="og:type" content="website">`);
+  }
+  if (siteUrl) {
+    tags.push(`<meta property="og:url" content="${escapeHtml(siteUrl)}">`);
+  }
+  const siteName = String(site.siteName ?? "").trim();
+  if (siteName) {
+    tags.push(`<meta property="og:site_name" content="${escapeHtml(siteName)}">`);
   }
   if (publicHost) {
     const asset = resolveOgCardAsset(site, cwd);
