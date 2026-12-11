@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1c1410;
+  --color-soot: #2c231e;
+  --color-cream: #f3eadf;
+  --color-paper: #fffaf4;
+  --color-clay: #6b5344;
+  --color-line: #e4d5c4;
+  --color-ember: #9a3412;
+  --color-flame: #c4491d;
+  --font-sans: "Outfit", "Avenir Next", "Segoe UI", sans-serif;
+  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --radius-card: 1.25rem;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    text-wrap: pretty;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-flame);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: var(--color-flame);
+    color: var(--color-paper);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  section[id] {
+    scroll-margin-top: 5rem;
+  }
+}
+
+.hero-wash {
+  background: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--color-ink) 92%, transparent) 0%,
+    color-mix(in oklab, var(--color-ink) 48%, transparent) 48%,
+    color-mix(in oklab, var(--color-ink) 16%, transparent) 100%
+  );
+}
+
+@media (min-width: 1024px) {
+  .hero-wash {
+    background: linear-gradient(
+      to right,
+      color-mix(in oklab, var(--color-ink) 90%, transparent) 0%,
+      color-mix(in oklab, var(--color-ink) 62%, transparent) 36%,
+      color-mix(in oklab, var(--color-ink) 18%, transparent) 68%,
+      transparent 100%
+    );
+  }
+}
+
+@layer components {
+  .display {
+    font-family: var(--font-display);
+    font-weight: 560;
+    letter-spacing: -0.03em;
+    line-height: 0.96;
+  }
+
+  .eyebrow {
+    font-size: 0.75rem;
+    font-weight: 560;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
